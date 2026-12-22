@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>题海智搜 · 大学真题与教辅智能检索学习助手（课程原型）</title>
+<style>
+/* ============ 基础与变量 ============ */
+:root{
+  --primary:#1f4e79; --primary-dark:#163a5c; --primary-soft:#e8f0f8;
+  --accent:#c05621; --accent-soft:#fdf0e6;
+  --text:#1f2937; --muted:#6b7280; --line:#e3e8ef; --bg:#f5f7fa; --card:#ffffff;
+  --ok:#15803d; --warn:#b45309; --danger:#b91c1c;
+  --radius:12px; --shadow:0 2px 10px rgba(31,78,121,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color:var(--text);background:var(--bg);line-height:1.65;font-size:15px}
+a{color:var(--primary);text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+.container{max-width:1180px;margin:0 auto;padding:0 20px}
+.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;background:var(--primary-soft);color:var(--primary-dark);margin:2px 4px 2px 0;white-space:nowrap}
+.tag.type{background:#eef2ff;color:#3730a3}
+.tag.diff-easy{background:#ecfdf5;color:#047857}
+.tag.diff-mid{background:#fffbeb;color:#b45309}
+.tag.diff-hard{background:#fef2f2;color:#b91c1c}
+.badge{font-size:12px;padding:2px 8px;border-radius:6px;font-weight:600}
+.badge.mock{background:var(--accent-soft);color:var(--accent)}
+.badge.official{background:#ecfdf5;color:var(--ok)}
+
+/* ============ 顶部导航 ============ */
+header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;color:var(--primary-dark)}
+.brand .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--primary),#3b82f6);color:#fff;display:grid;place-items:center;font-size:17px}
+.nav-links{display:flex;gap:6px}
+.nav-links a{padding:7px 14px;border-radius:8px;color:#374151;font-weight:500}
+.nav-links a:hover,.nav-links a.active{background:var(--primary-soft);color:var(--primary-dark)}
+.nav-toggle{display:none;background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+
+/* ============ Hero ============ */
+.hero{background:linear-gradient(135deg,#163a5c 0%,#1f4e79 55%,#2b6cb0 100%);color:#fff;padding:58px 0 46px}
+.hero h1{font-size:30px;line-height:1.35;margin-bottom:12px;letter-spacing:.5px}
+.hero p.sub{color:#d7e5f4;max-width:760px;font-size:15.5px}
+.search-box{margin-top:26px;background:#fff;border-radius:14px;padding:8px;display:flex;gap:8px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.search-box input{flex:1;border:0;outline:0;font-size:15.5px;padding:11px 14px;color:var(--text)}
+.search-box button{border:0;background:var(--primary);color:#fff;padding:0 26px;border-radius:10px;font-size:15px;font-weight:600}
+.search-box button:hover{background:var(--primary-dark)}
+.hot{margin-top:14px;font-size:13px;color:#c9dcf0}
+.hot button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#eaf2fb;border-radius:999px;padding:3px 12px;margin:3px 6px 0 0;font-size:12.5px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:30px}
+.stat{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:14px 16px}
+.stat b{font-size:24px;display:block}
+.stat span{font-size:12.5px;color:#c9dcf0}
+
+/* ============ 通用区块 ============ */
+section{padding:44px 0}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:20px;gap:12px;flex-wrap:wrap}
+.sec-head h2{font-size:22px;color:var(--primary-dark)}
+.sec-head .hint{font-size:13px;color:var(--muted)}
+
+/* ============ 检索布局 ============ */
+.layout{display:grid;grid-template-columns:238px 1fr;gap:22px;align-items:start}
+.filters{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;position:sticky;top:76px}
+.filter-group{margin-bottom:18px}
+.filter-group h4{font-size:13.5px;color:#374151;margin-bottom:9px;letter-spacing:.5px}
+.filter-group label{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13.5px;color:#4b5563;cursor:pointer}
+.filter-group label:hover{color:var(--primary)}
+.filter-group input{accent-color:var(--primary)}
+.filter-actions{display:flex;gap:8px}
+.btn-ghost{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 0;font-size:13px;color:#4b5563}
+.btn-ghost:hover{border-color:var(--primary);color:var(--primary)}
+.result-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:13.5px;color:var(--muted);gap:10px;flex-wrap:wrap}
+.result-bar select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:13.5px;background:#fff}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s;display:flex;flex-direction:column;gap:9px}
+.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(31,78,121,.14)}
+.card h3{font-size:16px;line-height:1.5;color:var(--primary-dark);cursor:pointer}
+.card h3:hover{text-decoration:underline}
+.card .meta{font-size:12.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+.card p.desc{font-size:13.5px;color:#4b5563;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .foot{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px}
+.link-btn{border:0;background:none;color:var(--primary);font-size:13.5px;font-weight:600;padding:4px 0}
+.fav-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 11px;font-size:12.5px;color:#6b7280}
+.fav-btn.on{color:var(--accent);border-color:#f0c9a8;background:var(--accent-soft)}
+.empty{grid-column:1/-1;text-align:center;padding:50px 20px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:var(--radius)}
+
+/* ============ 详情弹窗 ============ */
+.modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;z-index:100;overflow-y:auto;padding:40px 16px}
+.modal-mask.open{display:block}
+.modal{max-width:820px;margin:0 auto;background:#fff;border-radius:16px;padding:28px 30px;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal-close{position:absolute;right:16px;top:14px;border:0;background:#f3f4f6;width:32px;height:32px;border-radius:50%;font-size:16px;color:#6b7280}
+.modal h2{font-size:20px;color:var(--primary-dark);margin-bottom:10px;padding-right:40px}
+.modal .meta{font-size:13px;color:var(--muted);margin-bottom:14px;display:flex;gap:12px;flex-wrap:wrap}
+.modal h5{margin:18px 0 8px;font-size:14.5px;color:var(--primary-dark);border-left:4px solid var(--primary);padding-left:9px}
+.modal p,.modal li{font-size:14px;color:#374151}
+.modal ul{padding-left:22px}
+.qbox{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:13px 15px;margin-bottom:10px}
+.qbox .q{font-weight:600;color:#1f2937}
+.qbox .a{margin-top:7px;color:#4b5563;font-size:13.5px}
+.qbox .note{margin-top:6px;font-size:12px;color:var(--muted)}
+.source-box{background:var(--accent-soft);border:1px solid #f3d9c3;border-radius:10px;padding:13px 15px;font-size:13.5px;color:#7c3f16}
+.modal-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.btn-primary{border:0;background:var(--primary);color:#fff;border-radius:9px;padding:9px 18px;font-weight:600;font-size:14px}
+.btn-primary:hover{background:var(--primary-dark)}
+.btn-secondary{border:1px solid var(--primary);background:#fff;color:var(--primary);border-radius:9px;padding:9px 18px;font-weight:600;font-size:14px}
+
+/* ============ AI 助手 ============ */
+.ai-grid{display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:start}
+.ai-panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.ai-panel h3{font-size:16px;color:var(--primary-dark);margin-bottom:14px}
+.mode-list{display:flex;flex-direction:column;gap:8px}
+.mode-btn{text-align:left;border:1px solid var(--line);background:#fafbfd;border-radius:10px;padding:11px 13px;font-size:14px;color:#374151}
+.mode-btn b{display:block;color:var(--primary-dark);font-size:14px}
+.mode-btn span{font-size:12.5px;color:var(--muted)}
+.mode-btn.active{border-color:var(--primary);background:var(--primary-soft)}
+.ai-chat{display:flex;flex-direction:column;height:560px}
+.chat-window{flex:1;overflow-y:auto;padding:16px;background:#f8fafc;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:88%;padding:11px 14px;border-radius:12px;font-size:14px;white-space:pre-wrap;line-height:1.7}
+.msg.user{align-self:flex-end;background:var(--primary);color:#fff;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.bot .sim{display:inline-block;font-size:11.5px;color:var(--warn);background:#fef3c7;border-radius:6px;padding:1px 7px;margin-bottom:7px}
+.chat-input{display:flex;gap:8px;margin-top:12px}
+.chat-input textarea{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;font-family:inherit;resize:none;height:46px;max-height:120px;outline:none}
+.chat-input textarea:focus{border-color:var(--primary)}
+.chat-input button{background:var(--primary);color:#fff;border:0;border-radius:10px;padding:0 20px;font-weight:600}
+.prompt-box{margin-top:14px;border:1px dashed #9db8d2;background:#f4f8fc;border-radius:10px;padding:14px}
+.prompt-box h5{font-size:13.5px;color:var(--primary-dark);margin-bottom:8px}
+.prompt-box pre{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.7;color:#334155;max-height:220px;overflow:auto}
+.copy-row{margin-top:10px;display:flex;gap:8px}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:10px 20px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:200}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ============ 数据说明 ============ */
+.about-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.about-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.about-card h3{font-size:15.5px;color:var(--primary-dark);margin-bottom:9px}
+.about-card p,.about-card li{font-size:13.5px;color:#4b5563}
+.about-card ul{padding-left:18px;margin-top:6px}
+.official-list li{margin-bottom:8px}
+footer{background:var(--primary-dark);color:#c9dcf0;padding:28px 0;font-size:13px;text-align:center;margin-top:20px}
+footer b{color:#fff}
+
+/* ============ 响应式 ============ */
+@media(max-width:900px){
+  .layout,.ai-grid{grid-template-columns:1fr}
+  .filters{position:static}
+  .cards{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .about-grid{grid-template-columns:1fr}
+  .nav-links{display:none;position:absolute;top:60px;left:0;right:0;background:#fff;flex-direction:column;padding:10px;border-bottom:1px solid var(--line)}
+  .nav-links.open{display:flex}
+  .nav-toggle{display:block}
+  .hero h1{font-size:24px}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 导航 ===== -->
+<header>
+  <div class="container nav">
+    <div class="brand"><span class="logo">题</span>题海智搜 <small style="font-weight:400;font-size:12px;color:var(--muted)">课程原型 v0.1</small></div>
+    <button class="nav-toggle" id="navToggle" aria-label="菜单">☰</button>
+    <nav class="nav-links" id="navLinks">
+      <a href="#home" class="active">首页</a>
+      <a href="#search">资料检索</a>
+      <a href="#ai">AI 学习助手</a>
+      <a href="#about">数据与说明</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ===== 首页 Hero ===== -->
+<section class="hero" id="home" style="padding-top:54px">
+  <div class="container">
+    <h1>大学历年真题与教辅资料的智能检索学习助手</h1>
+    <p class="sub">面向在校学生的课程资料检索原型：按课程、年份、资料类型与难度筛选，查看考点与自编示例题，并可一键生成适配大模型的学习提示词。所有资料均为<strong style="color:#fff">课程示例数据</strong>，不包含任何真实高校试卷或盗版下载链接。</p>
+    <div class="search-box">
+      <input id="heroInput" type="text" placeholder="输入课程名、考点、关键词，如：检索增强生成、二叉树、极限……" autocomplete="off">
+      <button id="heroSearch">检索</button>
+    </div>
+    <div class="hot">热门：
+      <button data-kw="人工智能">人工智能</button>
+      <button data-kw="数据结构">数据结构</button>
+      <button data-kw="操作系统">操作系统</button>
+      <button data-kw="高等数学">高等数学</button>
+      <button data-kw="提示词">提示词</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="stTotal">0</b><span>示例资料条目</span></div>
+      <div class="stat"><b id="stCourse">0</b><span>覆盖课程</span></div>
+      <div class="stat"><b id="stPoint">0</b><span>考点标签</span></div>
+      <div class="stat"><b id="stPrompt">5</b><span>AI 提示词模板</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 检索 ===== -->
+<section id="search">
+  <div class="container">
+    <div class="sec-head">
+      <h2>资料检索</h2>
+      <span class="hint">支持关键词 + 多条件组合筛选；结果在浏览器本地计算，不上传任何数据</span>
+    </div>
+    <div class="layout">
+      <aside class="filters">
+        <div class="filter-group">
+          <h4>课程</h4>
+          <div id="fCourse"></div>
+        </div>
+        <div class="filter-group">
+          <h4>资料类型</h4>
+          <div id="fType"></div>
+        </div>
+        <div class="filter-group">
+          <h4>年份</h4>
+          <div id="fYear"></div>
+        </div>
+        <div class="filter-group">
+          <h4>难度</h4>
+          <div id="fDiff"></div>
+        </div>
+        <div class="filter-actions">
+          <button class="btn-ghost" id="resetBtn">重置筛选</button>
+        </div>
+      </aside>
+      <div>
+        <div class="result-bar">
+          <span id="resultCount"></span>
+          <label>排序：
+            <select id="sortSel">
+              <option value="rel">相关度优先</option>
+              <option value="yearDesc">年份从新到旧</option>
+              <option value="yearAsc">年份从旧到新</option>
+            </select>
+          </label>
+        </div>
+        <div class="cards" id="cardGrid"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== AI 助手 ===== -->
+<section id="ai" style="background:#eef3f9">
+  <div class="container">
+    <div class="sec-head">
+      <h2>AI 学习助手（提示词演示）</h2>
+      <span class="hint">本页不直接调用大模型；可生成完整提示词，复制到 DeepSeek、豆包、通义千问等工具中使用</span>
+    </div>
+    <div class="ai-grid">
+      <div class="ai-panel">
+        <h3>选择学习任务</h3>
+        <div class="mode-list" id="modeList"></div>
+      </div>
+      <div class="ai-panel ai-chat">
+        <div class="chat-window" id="chatWindow"></div>
+        <div class="chat-input">
+          <textarea id="chatInput" placeholder="描述你的问题，例如：请帮我讲解 RAG 与微调的区别，并举一个考试中的例子"></textarea>
+          <button id="sendBtn">发送</button>
+        </div>
+        <div class="prompt-box" id="promptBox">
+          <h5>当前任务的完整提示词（可复制到外部大模型）</h5>
+          <pre id="promptText"></pre>
+          <div class="copy-row">
+            <button class="btn-primary" id="copyPrompt">复制提示词</button>
+            <button class="btn-secondary" id="copyAnswer">复制本地演示回答</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 数据说明 ===== -->
+<section id="about">
+  <div class="container">
+    <div class="sec-head"><h2>数据来源、版权与使用说明</h2></div>
+    <div class="about-grid">
+      <div class="about-card">
+        <h3>示例数据声明</h3>
+        <p>本站点内置的 18 条资料均为课程设计用<strong>虚构示例</strong>，题目为围绕常见知识点自编的练习，不代表任何高校、任何年份的真实期末考试试卷，也不提供真实试卷下载。正式使用时，应通过学校教务系统、图书馆、任课教师或经授权的题库获取资料。</p>
+      </div>
+      <div class="about-card">
+        <h3>可参考的官方入口</h3>
+        <ul class="official-list">
+          <li><a href="https://www.icourse163.org/" target="_blank" rel="noopener">中国大学 MOOC</a>：公开课程与配套练习，部分内容需注册。</li>
+          <li><a href="https://higher.smartedu.cn/" target="_blank" rel="noopener">国家高等教育智慧教育平台</a>：国家级公开课程资源。</li>
+          <li><a href="https://www.xueyinonline.com/" target="_blank" rel="noopener">学银在线</a>：职业教育与高等教育课程资源。</li>
+          <li>本校教务系统 / 图书馆：历年试题、课程资料库通常需校园网或统一身份认证。</li>
+        </ul>
+      </div>
+      <div class="about-card">
+        <h3>隐私与安全</h3>
+        <p>检索词、收藏记录仅保存在当前浏览器的 localStorage 中，不会上传服务器。接入真实大模型 API 时，应避免在提示词中粘贴个人学号、身份证号、未公开试卷等敏感信息；版权资料仅限个人学习使用，不得二次传播或商用。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <b>题海智搜 · 人工智能导论课程设计原型</b><br>
+    数学与信息工程学院 人工智能一班 · 马宏斌（2026741114）· 指导教师：陈杰虎<br>
+    本页面为静态演示原型，数据均为示例，功能与效果以实际部署和测试为准。
+  </div>
+</footer>
+
+<!-- ===== 详情弹窗 ===== -->
+<div class="modal-mask" id="modalMask">
+  <div class="modal" role="dialog" aria-modal="true">
+    <button class="modal-close" id="modalClose">×</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= 示例数据（虚构，非真实试卷） ================= */
+const DATA = [
+ {id:"A01",title:"人工智能导论：智能检索与知识图谱综合练习（自编示例）",course:"人工智能导论",type:"模拟试卷",year:2025,semester:"秋季",diff:"中等",
+  tags:["知识图谱","检索增强生成","大语言模型","提示词工程"],
+  summary:"围绕人工智能导论核心概念设计的综合练习，含名词解释、简答与综合应用，覆盖知识表示、检索增强生成与提示词设计。",
+  points:["知识图谱的三元组表示","RAG 的检索与生成流程","提示词的角色与任务约束","幻觉的成因与缓解"],
+  questions:[
+   {q:"简述检索增强生成（RAG）的基本流程，并说明它能缓解大模型的哪类问题。",a:"流程为：对知识库分块并向量化；用户提问后检索相似片段；将片段与问题一起构造提示词；由大模型基于上下文生成答案。它主要缓解知识过时、事实性幻觉和无法溯源的问题。",note:"本题为自编通用练习题，非任何院校真题。"},
+   {q:"设计一个用于课程资料问答的系统提示词，要求模型只依据给定材料回答并标注来源。",a:"示例：你是课程资料助手，只能依据【参考资料】中的内容回答；材料未覆盖时明确说明，不得编造；回答末尾用[1][2]标注引用片段。",note:"可在“AI 学习助手”中生成完整版本。"}],
+  source:"自编示例题目，可用于课程演示；真实历年试题请以学校教务系统与任课教师发布为准。"},
+ {id:"A02",title:"人工智能导论：机器学习基础阶段测验（自编示例）",course:"人工智能导论",type:"模拟试卷",year:2024,semester:"春季",diff:"基础",
+  tags:["监督学习","过拟合","损失函数","训练集测试集"],
+  summary:"考查监督学习基本概念、模型评估与过拟合处理，适合阶段复习。",
+  points:["监督学习与无监督学习的区别","训练误差与泛化误差","过拟合的表现与对策","精确率与召回率"],
+  questions:[
+   {q:"什么是过拟合？常用的缓解方法有哪些？",a:"过拟合指模型在训练集上表现很好但在未见数据上表现差，通常因模型复杂、数据量少或训练轮次过多。缓解方法包括增加数据、正则化、早停、降低模型复杂度、交叉验证等。",note:"自编示例。"}],
+  source:"自编示例题目；真实测验材料请使用任课教师提供版本。"},
+ {id:"A03",title:"数据结构：线性表与栈队列专项练习（自编示例）",course:"数据结构",type:"习题集",year:2025,semester:"秋季",diff:"中等",
+  tags:["顺序表","链表","栈","队列","复杂度"],
+  summary:"覆盖顺序表、单链表、栈与队列的操作及时间复杂度分析，含算法设计小题。",
+  points:["顺序表插入删除的平均移动次数","链表与顺序表的比较","栈的后进先出特性","循环队列的判满条件"],
+  questions:[
+   {q:"在长度为 n 的顺序表中插入一个元素，平均需要移动多少个元素？",a:"假设插入位置等概率，平均移动 n/2 个元素；时间复杂度为 O(n)。",note:"自编示例。"},
+   {q:"利用栈将中缀表达式转换为后缀表达式，描述主要步骤。",a:"扫描操作数直接输出；遇到运算符时弹出栈顶优先级不低于它的运算符；左括号入栈，右括号弹到左括号；扫描结束后清空栈。",note:"自编示例。"}],
+  source:"自编示例题目；如有学校指定习题集，请以教材与教师要求为准。"},
+ {id:"A04",title:"数据结构：树与二叉树期末复习提纲（自编示例）",course:"数据结构",type:"课程笔记",year:2023,semester:"秋季",diff:"较难",
+  tags:["二叉树","遍历","哈夫曼树","平衡二叉树"],
+  summary:"整理二叉树性质、三种遍历、线索化、哈夫曼编码与平衡二叉树等高频考点，附自测题。",
+  points:["二叉树的性质","前中后序遍历","由遍历序列还原二叉树","哈夫曼树与编码"],
+  questions:[
+   {q:"已知一棵二叉树的先序序列为 ABDEC，中序序列为 DBEAC，请画出该二叉树并写出后序序列。",a:"根为 A；左子树中序 DBE，右子树为 C；依次递归得到结构，后序序列为 DEBCA。",note:"自编示例，具体图形需在纸面上核对。"}],
+  source:"自编复习提纲，不代表真实期末试卷。"},
+ {id:"A05",title:"操作系统：进程管理与死锁专题（自编示例）",course:"操作系统",type:"模拟试卷",year:2024,semester:"秋季",diff:"较难",
+  tags:["进程调度","死锁","银行家算法","生产者消费者"],
+  summary:"围绕进程状态转换、调度算法、死锁必要条件与银行家算法设计综合题。",
+  points:["进程的三种基本状态","死锁四个必要条件","安全序列与银行家算法","PV 操作"],
+  questions:[
+   {q:"简述死锁的四个必要条件，并说明破坏其中哪一个最容易实现。",a:"互斥、请求与保持、不剥夺、循环等待。破坏请求与保持或循环等待通常需要较强制的资源分配策略；实际中常通过资源有序分配破坏循环等待。",note:"自编示例。"}],
+  source:"自编示例题目。"},
+ {id:"A06",title:"操作系统：内存管理与文件系统练习（自编示例）",course:"操作系统",type:"习题集",year:2022,semester:"春季",diff:"中等",
+  tags:["分页","分段","虚拟内存","页面置换"],
+  summary:"考查分页地址变换、缺页中断、LRU 置换与文件分配方式。",
+  points:["逻辑地址到物理地址的变换","快表 TLB","LRU 页面置换","文件的连续/链接/索引分配"],
+  questions:[
+   {q:"某系统采用分页存储管理，页大小为 4KB，逻辑地址 0x12345 对应的页号和页内偏移是多少？",a:"4KB=2^12，低 12 位为页内偏移：0x2345；页号为 0x12。",note:"自编示例，计算时注意十六进制位宽。"}],
+  source:"自编示例题目。"},
+ {id:"A07",title:"计算机网络：TCP/IP 与可靠传输专项（自编示例）",course:"计算机网络",type:"模拟试卷",year:2025,semester:"春季",diff:"中等",
+  tags:["TCP","三次握手","滑动窗口","拥塞控制"],
+  summary:"围绕网络分层、TCP 连接管理、流量与拥塞控制组织练习题。",
+  points:["OSI 与 TCP/IP 分层","三次握手与四次挥手","确认号与序号","慢开始与拥塞避免"],
+  questions:[
+   {q:"为什么 TCP 建立连接需要三次握手而不是两次？",a:"两次握手无法确认客户端的接收能力与历史重复连接请求，可能导致无效连接建立；三次握手使双方确认收发能力并同步初始序号。",note:"自编示例。"}],
+  source:"自编示例题目。"},
+ {id:"A08",title:"计算机网络：网络层与路由协议复习笔记（自编示例）",course:"计算机网络",type:"课程笔记",year:2023,semester:"秋季",diff:"基础",
+  tags:["IP 地址","子网划分","路由选择","ARP"],
+  summary:"梳理 IP 编址、子网掩码、CIDR、静态/动态路由与 ARP 工作过程。",
+  points:["子网掩码与网络地址","最长前缀匹配","RIP/OSPF 基本区别","ARP 缓存"],
+  questions:[
+   {q:"某主机 IP 为 192.168.10.20/26，求其网络地址与可用主机数。",a:"/26 表示主机位 6 位，块大小 64；网络地址为 192.168.10.0，可用主机数 2^6-2=62。",note:"自编示例。"}],
+  source:"自编复习笔记。"},
+ {id:"A09",title:"高等数学：极限与连续阶段测试（自编示例）",course:"高等数学",type:"模拟试卷",year:2025,semester:"秋季",diff:"基础",
+  tags:["极限","等价无穷小","连续性","洛必达法则"],
+  summary:"覆盖极限计算、无穷小比较、间断点分类等基础题型。",
+  points:["两个重要极限","等价无穷小替换","间断点分类","洛必达法则适用条件"],
+  questions:[
+   {q:"求 lim(x→0) sin(3x)/ln(1+2x)。",a:"sin(3x)~3x，ln(1+2x)~2x，极限为 3/2。",note:"自编示例。"}],
+  source:"自编示例题目。"},
+ {id:"A10",title:"高等数学：微分中值定理与导数应用练习（自编示例）",course:"高等数学",type:"习题集",year:2024,semester:"春季",diff:"较难",
+  tags:["罗尔定理","拉格朗日中值定理","单调性","极值与最值"],
+  summary:"包含中值定理证明、单调性讨论、极值与不等式证明等综合题。",
+  points:["罗尔定理条件","拉格朗日中值定理","函数单调性判定","闭区间最值求法"],
+  questions:[
+   {q:"叙述拉格朗日中值定理，并说明它与罗尔定理的关系。",a:"若 f 在 [a,b] 连续、(a,b) 可导，则存在 ξ∈(a,b) 使 f'(ξ)=(f(b)-f(a))/(b-a)。罗尔定理是 f(a)=f(b) 时的特例。",note:"自编示例。"}],
+  source:"自编示例题目。"},
+ {id:"A11",title:"概率论与数理统计：随机变量与分布自测（自编示例）",course:"概率论与数理统计",type:"模拟试卷",year:2025,semester:"春季",diff:"中等",
+  tags:["随机变量","期望方差","二项分布","正态分布"],
+  summary:"考查离散/连续型随机变量、数字特征、常见分布与中心极限定理。",
+  points:["分布函数与概率密度","期望与方差计算","二项分布的期望方差","正态分布标准化"],
+  questions:[
+   {q:"设 X~B(n,p)，写出 E(X) 与 D(X)。",a:"E(X)=np，D(X)=np(1-p)。",note:"自编示例。"}],
+  source:"自编示例题目。"},
+ {id:"A12",title:"大学英语：阅读理解与写作模板资料（自编示例）",course:"大学英语",type:"教辅资料",year:2024,semester:"秋季",diff:"基础",
+  tags:["阅读技巧","议论文写作","高频句型","词汇"],
+  summary:"提供阅读定位、段落主旨与议论文结构的通用练习框架，非真题原文。",
+  points:["题干定位","主题句识别","三段式写作","连接词"],
+  questions:[
+   {q:"请用“观点—理由—例证—总结”结构写一段关于线上学习的英文段落。",a:"可使用 It is widely believed that... / First,... / For example,... / In conclusion,... 等句型组织；具体表达需由学生自行润色。",note:"自编示例，不提供受版权保护的阅读原文。"}],
+  source:"自编学习框架；真题与阅读原文请使用正规出版物或学校授权资源。"},
+ {id:"A13",title:"机器学习基础：分类算法与模型评估资料包（自编示例）",course:"机器学习基础",type:"教辅资料",year:2025,semester:"秋季",diff:"较难",
+  tags:["逻辑回归","决策树","SVM","交叉验证","ROC"],
+  summary:"整理常见分类算法的直觉、适用场景与评估指标，含概念辨析题。",
+  points:["逻辑回归的概率输出","信息增益","SVM 间隔与核函数","混淆矩阵"],
+  questions:[
+   {q:"精确率和召回率分别衡量什么？二者为什么可能此消彼长？",a:"精确率=TP/(TP+FP)，衡量预测为正的样本中真正为正的比例；召回率=TP/(TP+FN)，衡量真实正例被找回的比例。阈值变化时二者通常需要权衡。",note:"自编示例。"}],
+  source:"自编示例；课程数据请使用教师授权数据集。"},
+ {id:"A14",title:"人工智能导论：AI 伦理与数据安全讨论题（自编示例）",course:"人工智能导论",type:"课程笔记",year:2023,semester:"春季",diff:"基础",
+  tags:["数据隐私","算法偏见","生成内容标识","学术诚信"],
+  summary:"围绕数据采集、个人信息保护、生成内容责任与学术规范整理讨论题。",
+  points:["最小必要原则","知情同意","幻觉与事实核查","AI 辅助写作的披露"],
+  questions:[
+   {q:"在课程设计中使用大模型生成代码和报告，应如何履行学术诚信义务？",a:"应如实记录使用的工具、用途与提示词，独立完成选题、判断、测试与结论；对 AI 生成内容进行核查，不把未经验证的结果当作事实。",note:"自编示例。"}],
+  source:"自编示例。"},
+ {id:"A15",title:"数据结构：图的遍历与最短路径习题（自编示例）",course:"数据结构",type:"习题集",year:2022,semester:"秋季",diff:"较难",
+  tags:["图","DFS/BFS","Dijkstra","最小生成树"],
+  summary:"考查邻接矩阵/邻接表、深度与广度优先遍历、Dijkstra 与 Prim/Kruskal。",
+  points:["邻接表存储","BFS 与最短路径","Dijkstra 贪心思想","最小生成树"],
+  questions:[
+   {q:"Dijkstra 算法适合求解哪一类最短路径问题？为什么不能直接处理负权边？",a:"适合非负权图的单源最短路径。负权边可能使已确定的最短距离被更短路径更新，破坏贪心选择的正确性。",note:"自编示例。"}],
+  source:"自编示例题目。"},
+ {id:"A16",title:"操作系统：文件系统与磁盘调度复习要点（自编示例）",course:"操作系统",type:"课程笔记",year:2024,semester:"春季",diff:"中等",
+  tags:["磁盘调度","FCFS","SSTF","SCAN"],
+  summary:"整理磁盘访问时间、寻道时间与常用调度算法的计算方法。",
+  points:["寻道时间与旋转延迟","FCFS/SSTF/SCAN","缓冲区","文件目录结构"],
+  questions:[
+   {q:"比较 FCFS 与 SSTF 磁盘调度的优缺点。",a:"FCFS 实现简单但平均寻道距离可能较大；SSTF 选择最近请求，平均寻道更短，但可能产生饥饿现象。",note:"自编示例。"}],
+  source:"自编复习笔记。"},
+ {id:"A17",title:"计算机网络：HTTP 与 Web 安全基础练习（自编示例）",course:"计算机网络",type:"模拟试卷",year:2025,semester:"秋季",diff:"中等",
+  tags:["HTTP","HTTPS","DNS","Cookie/Session"],
+  summary:"考查请求响应模型、状态码、缓存、DNS 解析与常见 Web 安全风险。",
+  points:["常见 HTTP 方法与状态码","HTTPS 加密过程","DNS 递归查询","XSS 与 CSRF"],
+  questions:[
+   {q:"HTTP 与 HTTPS 的主要区别是什么？",a:"HTTPS 在 HTTP 之下加入 TLS/SSL，提供加密、完整性校验和身份认证；握手会带来额外开销，但能降低窃听、篡改和冒充风险。",note:"自编示例。"}],
+  source:"自编示例题目。"},
+ {id:"A18",title:"高等数学：多元函数微分与重积分提纲（自编示例）",course:"高等数学",type:"课程笔记",year:2023,semester:"春季",diff:"较难",
+  tags:["偏导数","全微分","极值","二重积分"],
+  summary:"梳理多元函数偏导、全微分、条件极值与二重积分计算思路。",
+  points:["偏导数与连续可微关系","链式法则","拉格朗日乘数法","直角坐标与极坐标变换"],
+  questions:[
+   {q:"函数可微、偏导数存在、连续之间有什么关系？",a:"可微则连续且偏导数存在；偏导数存在不一定连续，也不一定可微；连续不一定可微。",note:"自编示例。"}],
+  source:"自编复习提纲。"}
+];
+
+/* ================= 状态与筛选 ================= */
+const state={kw:"",courses:new Set(),types:new Set(),years:new Set(),diffs:new Set(),sort:"rel"};
+const $=s=>document.querySelector(s);
+const $$=s=>Array.from(document.querySelectorAll(s));
+
+function uniq(arr){return [...new Set(arr)].sort((a,b)=>String(a).localeCompare(String(b),'zh'))}
+function buildFilter(id,values,setName){
+  const box=$("#"+id);
+  box.innerHTML=values.map(v=>`<label><input type="checkbox" value="${v}"> ${v}</label>`).join("");
+  box.querySelectorAll("input").forEach(cb=>cb.addEventListener("change",()=>{
+    if(cb.checked)state[setName].add(cb.value);else state[setName].delete(cb.value);
+    render();
+  }));
+}
+buildFilter("fCourse",uniq(DATA.map(d=>d.course)),"courses");
+buildFilter("fType",uniq(DATA.map(d=>d.type)),"types");
+buildFilter("fYear",uniq(DATA.map(d=>d.year)).reverse(),"years");
+buildFilter("fDiff",["基础","中等","较难"],"diffs");
+
+function score(d,kw){
+  if(!kw)return 0;
+  const hay=(d.title+d.course+d.type+d.summary+d.tags.join("")+d.points.join("")+d.questions.map(q=>q.q).join("")).toLowerCase();
+  let s=0;
+  kw.toLowerCase().split(/\s+/).filter(Boolean).forEach(t=>{
+    if(d.title.toLowerCase().includes(t))s+=8;
+    if(d.tags.some(x=>x.toLowerCase().includes(t)))s+=5;
+    if(d.points.some(x=>x.toLowerCase().includes(t)))s+=4;
+    if(hay.includes(t))s+=2;
+  });
+  return s;
+}
+function filtered(){
+  const kw=state.kw.trim();
+  let list=DATA.filter(d=>
+    (!state.courses.size||state.courses.has(d.course))&&
+    (!state.types.size||state.types.has(d.type))&&
+    (!state.years.size||state.years.has(String(d.year)))&&
+    (!state.diffs.size||state.diffs.has(d.diff))
+  );
+  if(kw)list=list.filter(d=>score(d,kw)>0);
+  if(state.sort==="rel")list.sort((a,b)=>score(b,kw)-score(a,kw)||b.year-a.year);
+  if(state.sort==="yearDesc")list.sort((a,b)=>b.year-a.year);
+  if(state.sort==="yearAsc")list.sort((a,b)=>a.year-b.year);
+  return list;
+}
+function diffClass(v){return v==="基础"?"diff-easy":v==="中等"?"diff-mid":"diff-hard"}
+function render(){
+  const list=filtered();
+  $("#resultCount").textContent=`共找到 ${list.length} 条示例资料`;
+  const grid=$("#cardGrid");
+  if(!list.length){grid.innerHTML=`<div class="empty">没有匹配的资料。可尝试减少筛选条件或更换关键词，也可在“AI 学习助手”中生成复习提示词。</div>`;return}
+  grid.innerHTML=list.map(d=>`
+   <article class="card" data-id="${d.id}">
+     <h3 data-detail="${d.id}">${d.title}</h3>
+     <div class="meta">
+       <span class="tag type">${d.type}</span>
+       <span>${d.course}</span><span>${d.year} ${d.semester}</span>
+       <span class="tag ${diffClass(d.diff)}">${d.diff}</span>
+       <span class="badge mock">示例数据</span>
+     </div>
+     <p class="desc">${d.summary}</p>
+     <div>${d.tags.slice(0,4).map(t=>`<span class="tag">${t}</span>`).join("")}</div>
+     <div class="foot">
+       <button class="link-btn" data-detail="${d.id}">查看详情 →</button>
+       <button class="fav-btn ${favs.has(d.id)?'on':''}" data-fav="${d.id}">${favs.has(d.id)?"★ 已收藏":"☆ 收藏"}</button>
+     </div>
+   </article>`).join("");
+  grid.querySelectorAll("[data-detail]").forEach(el=>el.addEventListener("click",()=>openDetail(el.dataset.detail)));
+  grid.querySelectorAll("[data-fav]").forEach(el=>el.addEventListener("click",e=>{e.stopPropagation();toggleFav(el.dataset.fav)}));
+}
+
+/* ================= 收藏 ================= */
+let favs=new Set(JSON.parse(localStorage.getItem("exam_favs")||"[]"));
+function toggleFav(id){
+  if(favs.has(id)){favs.delete(id);toast("已取消收藏")}else{favs.add(id);toast("已加入收藏（仅保存在本浏览器）")}
+  localStorage.setItem("exam_favs",JSON.stringify([...favs]));
+  render();
+}
+
+/* ================= 详情弹窗 ================= */
+function openDetail(id){
+  const d=DATA.find(x=>x.id===id);if(!d)return;
+  $("#modalBody").innerHTML=`
+   <h2>${d.title}</h2>
+   <div class="meta">
+     <span class="tag type">${d.type}</span><span>${d.course}</span>
+     <span>${d.year} 年 ${d.semester}</span><span class="tag ${diffClass(d.diff)}">难度：${d.diff}</span>
+     <span class="badge mock">虚构示例</span>
+   </div>
+   <p>${d.summary}</p>
+   <h5>主要考点</h5>
+   <div>${d.points.map(p=>`<span class="tag">${p}</span>`).join("")}</div>
+   <h5>自编示例题目（非真实真题）</h5>
+   ${d.questions.map(q=>`<div class="qbox"><div class="q">Q：${q.q}</div><div class="a">参考思路：${q.a}</div><div class="note">${q.note}</div></div>`).join("")}
+   <h5>资料获取与版权说明</h5>
+   <div class="source-box">${d.source}<br>真实资料请通过学校教务系统、图书馆、任课教师或官方公开平台获取；本站不提供盗版试卷下载。</div>
+   <div class="modal-actions">
+     <button class="btn-primary" id="detailPrompt">生成该资料的 AI 复习提示词</button>
+     <button class="btn-secondary" id="detailFav">${favs.has(id)?"取消收藏":"加入收藏"}</button>
+   </div>`;
+  $("#modalMask").classList.add("open");
+  $("#detailPrompt").onclick=()=>{closeModal();switchMode("summary");$("#chatInput").value=`请基于《${d.title}》的考点，帮我整理一份复习提纲，并出 3 道自测题。`;buildPrompt();};
+  $("#detailFav").onclick=()=>{toggleFav(id);openDetail(id)};
+}
+function closeModal(){$("#modalMask").classList.remove("open")}
+$("#modalClose").onclick=closeModal;
+$("#modalMask").addEventListener("click",e=>{if(e.target.id==="modalMask")closeModal()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+
+/* ================= 搜索交互 ================= */
+function doSearch(kw){
+  state.kw=kw||"";
+  $("#heroInput").value=state.kw;
+  $("#search").scrollIntoView({behavior:"smooth"});
+  render();
+}
+$("#heroSearch").addEventListener("click",()=>doSearch($("#heroInput").value));
+$("#heroInput").addEventListener("keydown",e=>{if(e.key==="Enter")doSearch(e.target.value)});
+$$(".hot button").forEach(b=>b.addEventListener("click",()=>doSearch(b.dataset.kw)));
+$("#resetBtn").addEventListener("click",()=>{
+  state.kw="";state.courses.clear();state.types.clear();state.years.clear();state.diffs.clear();
+  $("#heroInput").value="";$$(".filters input").forEach(cb=>cb.checked=false);render();
+});
+$("#sortSel").addEventListener("change",e=>{state.sort=e.target.value;render()});
+
+/* ================= AI 助手：提示词模板与本地演示 ================= */
+const MODES=[
+ {key:"explain",name:"考点讲解",desc:"用通俗语言解释概念并举例",
+  sys:"你是一名耐心的大学课程辅导教师。请用中文讲解，先给出一句话定义，再用生活中的类比或简单例子说明，最后列出 2 个容易混淆的点。不要编造教材中不存在的结论；若问题超出课程范围，请明确说明。",
+  user:q=>`请讲解以下知识点，并给出一个考试中可能出现的简答题答题框架：\n\n${q}`},
+ {key:"quiz",name:"出题练习",desc:"按考点生成自测题与参考答案",
+  sys:"你是命题经验丰富的课程教师。请根据学生给出的考点生成 3 道难度递进的练习题（选择题、简答题、综合题各一道），每题给出参考答案与评分要点；题目应是通用练习，不得声称来自某所学校的真实试卷。",
+  user:q=>`请围绕以下内容出题：\n\n${q}`},
+ {key:"wrong",name:"错题归纳",desc:"分析错误原因并给出改进建议",
+  sys:"你是学习诊断助手。请根据学生提供的错题与答案，归纳错误类型（概念不清、计算失误、审题偏差、表达不规范等），给出针对性订正步骤和同类练习建议；若信息不足，先提出需要补充的问题。",
+  user:q=>`这是我的错题和我的作答，请帮我分析错因并给出订正：\n\n${q}`},
+ {key:"plan",name:"复习计划",desc:"按考试时间制定分阶段安排",
+  sys:"你是学习规划助手。请根据学生提供的考试日期、可用时间和薄弱章节，制定可执行的分阶段复习计划，明确每阶段目标、任务量和检验方式；计划要现实，不承诺短期提分结果。",
+  user:q=>`请根据以下信息制定复习计划：\n\n${q}`},
+ {key:"summary",name:"资料摘要",desc:"提炼考点、结构与复习重点",
+  sys:"你是资料整理助手。只能依据学生提供的材料进行摘要；按“核心概念—高频考点—可能题型—需要补充的内容”四部分输出。材料中没有的信息不得臆造，并标注哪些内容需要回到教材或教师课件核实。",
+  user:q=>`请对以下资料进行摘要：\n\n${q}`}
+];
+let curMode=MODES[0];
+let lastAnswer="";
+function renderModes(){
+  $("#modeList").innerHTML=MODES.map(m=>`<button class="mode-btn ${m.key===curMode.key?'active':''}" data-mode="${m.key}"><b>${m.name}</b><span>${m.desc}</span></button>`).join("");
+  $$("#modeList .mode-btn").forEach(b=>b.addEventListener("click",()=>switchMode(b.dataset.mode)));
+}
+function switchMode(key){curMode=MODES.find(m=>m.key===key);renderModes();buildPrompt()}
+function buildPrompt(){
+  const q=$("#chatInput").value.trim()||"（请在此填写具体问题或资料）";
+  $("#promptText").textContent=`【系统提示词】\n${curMode.sys}\n\n【用户提示词】\n${curMode.user(q)}`;
+}
+$("#chatInput").addEventListener("input",buildPrompt);
+function localAnswer(key,q){
+  const head={explain:"【本地规则演示】",quiz:"【本地规则演示】",wrong:"【本地规则演示】",plan:"【本地规则演示】",summary:"【本地规则演示】"}[key]||"【本地规则演示】";
+  const map={
+   explain:`当前为静态原型，未接入大模型，无法真正理解“${q}”。\n\n你可以把下方完整提示词复制到 DeepSeek、豆包、通义千问等工具中获得讲解。建议提问时补充：课程名称、教材章节、你的现有理解、希望的深度。`,
+   quiz:`当前为静态原型，未接入大模型，不能生成真正的题目。\n\n复制下方提示词到外部大模型后，可要求其按“选择/简答/综合”三种题型各出一题，并附参考答案与评分要点。`,
+   wrong:`当前为静态原型，未接入大模型。请把错题题干、你的答案和正确答案一起粘贴，外部模型才能判断是概念、计算还是审题问题。`,
+   plan:`当前为静态原型，未接入大模型。请补充考试日期、每天可复习时长、薄弱章节与资料清单，再生成阶段计划。`,
+   summary:`当前为静态原型，未接入大模型。可将资料文字粘贴到外部模型，并要求其只依据材料提炼，材料未覆盖处标注“需核实”。`
+  };
+  return head+"\n"+(map[key]||map.explain);
+}
+function send(){
+  const q=$("#chatInput").value.trim();
+  if(!q){toast("请先输入问题或资料内容");return}
+  const win=$("#chatWindow");
+  win.insertAdjacentHTML("beforeend",`<div class="msg user"></div>`);
+  win.lastElementChild.textContent=q;
+  const ans=localAnswer(curMode.key,q);
+  lastAnswer=ans;
+  win.insertAdjacentHTML("beforeend",`<div class="msg bot"><span class="sim">本地规则回复 · 非大模型生成</span><div class="msg-text"></div></div>`);
+  win.lastElementChild.querySelector(".msg-text").textContent=ans;
+  win.scrollTop=win.scrollHeight;
+  buildPrompt();
+}
+$("#sendBtn").addEventListener("click",send);
+$("#chatInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+$("#copyPrompt").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText($("#promptText").textContent);toast("提示词已复制")}
+  catch(e){const r=document.createRange();r.selectNode($("#promptText"));const s=window.getSelection();s.removeAllRanges();s.addRange(r);document.execCommand("copy");toast("提示词已复制")}
+});
+$("#copyAnswer").addEventListener("click",async()=>{
+  if(!lastAnswer){toast("请先发送一条消息");return}
+  try{await navigator.clipboard.writeText(lastAnswer);toast("演示回答已复制")}catch(e){toast("复制失败，请手动选择文本")}
+});
+
+/* ================= 导航与通用 ================= */
+$("#navToggle").addEventListener("click",()=>$("#navLinks").classList.toggle("open"));
+$$(".nav-links a").forEach(a=>a.addEventListener("click",()=>$("#navLinks").classList.remove("open")));
+const navObs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){$$(".nav-links a").forEach(a=>a.classList.toggle("active",a.getAttribute("href")==="#"+e.target.id))}})},{rootMargin:"-40% 0px -55% 0px"});
+["home","search","ai","about"].forEach(id=>navObs.observe(document.getElementById(id)));
+let toastTimer;
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2000)}
+
+/* ================= 初始化 ================= */
+$("#stTotal").textContent=DATA.length;
+$("#stCourse").textContent=uniq(DATA.map(d=>d.course)).length;
+$("#stPoint").textContent=new Set(DATA.flatMap(d=>d.points)).size;
+renderModes();render();buildPrompt();
+</script>
+</body>
+</html>
